@@ -1,0 +1,274 @@
+<!doctype html>
+<html lang="pt-PT">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Beber um fino quando voltares?</title>
+  <style>
+    :root {
+      --bg: #0f1724;
+      --card: #0b1220;
+      --accent: #ffd166;
+      --muted: #9aa4b2;
+      --glass: rgba(255,255,255,0.03);
+    }
+    * {box-sizing: border-box}
+    html,body{height:100%;}
+    body{
+      margin:0;
+      font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+      background: linear-gradient(180deg, #071226 0%, #0b1b2b 100%), var(--bg);
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      color: #e6eef6;
+      padding:20px;
+    }
+
+    .card{
+      width:100%;
+      max-width:520px;
+      background: linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));
+      border: 1px solid rgba(255,255,255,0.04);
+      border-radius:14px;
+      padding:26px;
+      box-shadow: 0 10px 30px rgba(2,6,23,0.6);
+      position:relative;
+      overflow:hidden;
+    }
+
+    h1{
+      margin:0 0 8px 0;
+      font-size:22px;
+      letter-spacing: -0.2px;
+    }
+    p.lead{
+      margin:0 0 18px 0;
+      color:var(--muted);
+    }
+
+    .play-area{
+      height:220px;
+      border-radius:10px;
+      background: linear-gradient(135deg, rgba(255,255,255,0.01), rgba(255,255,255,0.00));
+      border: 1px solid rgba(255,255,255,0.02);
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      position:relative;
+      overflow:hidden;
+      padding:18px;
+    }
+
+    .buttons {
+      position: absolute;
+      bottom: 18px;
+      left: 50%;
+      transform: translateX(-50%);
+      display:flex;
+      gap:14px;
+    }
+
+    button {
+      font-size:16px;
+      padding:10px 16px;
+      border-radius:10px;
+      border: none;
+      cursor: pointer;
+      user-select: none;
+      transition: transform 150ms ease, box-shadow 150ms;
+      box-shadow: 0 6px 18px rgba(2,6,23,0.6);
+    }
+
+    .yes {
+      background: linear-gradient(90deg, #34d399, #10b981);
+      color:#042018;
+      font-weight:600;
+    }
+
+    .no {
+      background: linear-gradient(90deg, #ef4444, #dc2626);
+      color: #fff;
+      font-weight:700;
+      position:absolute; /* will be moved inside .play-area */
+      right: 18px;
+      bottom: 18px;
+      transition: left 220ms ease, top 220ms ease, transform 120ms ease;
+    }
+
+    button:active { transform: scale(0.98); }
+
+    .toast {
+      position: absolute;
+      inset: 0;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      pointer-events:none;
+    }
+
+    .message {
+      background: rgba(2,6,23,0.8);
+      border:1px solid rgba(255,255,255,0.04);
+      padding:18px 22px;
+      border-radius:12px;
+      color:#dff7ea;
+      font-weight:600;
+      transform: translateY(-20px);
+      opacity:0;
+      transition: opacity 280ms ease, transform 280ms ease;
+      pointer-events:auto;
+    }
+    .message.show {
+      opacity:1;
+      transform: translateY(0);
+    }
+
+    footer.note{
+      margin-top:12px;
+      text-align:center;
+      color:var(--muted);
+      font-size:13px;
+    }
+
+    /* responsive */
+    @media (max-width:420px){
+      .card{padding:18px;}
+      .play-area{height:200px;}
+      button{font-size:15px;padding:9px 14px;}
+    }
+  </style>
+</head>
+<body>
+  <main class="card" role="main" aria-labelledby="q">
+    <h1 id="q">Beber um fino quando voltares?</h1>
+    <p class="lead">Manda isto a alguém e vê o que acontece 😄</p>
+
+    <div class="play-area" id="play">
+      <div style="text-align:center;">
+        <svg width="84" height="84" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path d="M7 10v7a3 3 0 0 0 3 3h4a3 3 0 0 0 3-3v-7" stroke="#ffd166" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+          <rect x="6.5" y="3.5" width="11" height="6" rx="1.5" stroke="#ffd166" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <div style="color:var(--muted);margin-top:8px;">Clica em <strong>Sim</strong> se estiveres mesmo a fim.</div>
+      </div>
+
+      <!-- "Não" botão será posicionado absolutamente dentro da play-area -->
+      <button class="no" id="noBtn" aria-label="Não">Não</button>
+
+      <div class="buttons" aria-hidden="true">
+        <button class="yes" id="yesBtn">Sim</button>
+      </div>
+
+      <div class="toast" aria-live="polite" aria-atomic="true">
+        <div class="message" id="message" role="status"></div>
+      </div>
+    </div>
+
+    <footer class="note">Se o botão "Não" for clicado, ele tenta fugir 😅</footer>
+  </main>
+
+  <script>
+    (function(){
+      const play = document.getElementById('play');
+      const noBtn = document.getElementById('noBtn');
+      const yesBtn = document.getElementById('yesBtn');
+      const message = document.getElementById('message');
+
+      // Inicial position do botão "Não" (no canto inferior direito)
+      function placeInitialNo() {
+        const pad = 18;
+        noBtn.style.position = 'absolute';
+        noBtn.style.right = pad + 'px';
+        noBtn.style.bottom = pad + 'px';
+        noBtn.style.left = 'auto';
+        noBtn.style.top = 'auto';
+      }
+      placeInitialNo();
+
+      // Gera nova posição aleatória dentro da área, evitando sair do container.
+      function moveNoButton() {
+        const rect = play.getBoundingClientRect();
+        const btnRect = noBtn.getBoundingClientRect();
+
+        const maxLeft = Math.max(8, rect.width - btnRect.width - 8);
+        const maxTop = Math.max(8, rect.height - btnRect.height - 8);
+
+        // posição atual relativa ao container
+        const curLeft = noBtn.offsetLeft;
+        const curTop = noBtn.offsetTop;
+
+        let newLeft, newTop, tries=0;
+        do {
+          newLeft = Math.floor(Math.random() * maxLeft);
+          newTop  = Math.floor(Math.random() * maxTop);
+          tries++;
+          // dar até 8 tentativas para encontrar posição suficientemente diferente
+        } while (Math.hypot(newLeft - curLeft, newTop - curTop) < 40 && tries < 8);
+
+        noBtn.style.left = newLeft + 'px';
+        noBtn.style.top  = newTop + 'px';
+        // limpar qualquer posicionamento por right/bottom
+        noBtn.style.right = 'auto';
+        noBtn.style.bottom = 'auto';
+      }
+
+      // mover quando o rato entra / move sobre o botão (desktop)
+      noBtn.addEventListener('mouseenter', ev => {
+        moveNoButton();
+      });
+
+      // também no movimento do rato pelo container - mais agressivo
+      play.addEventListener('mousemove', ev => {
+        const d = Math.hypot(
+          ev.clientX - (noBtn.getBoundingClientRect().left + noBtn.offsetWidth/2),
+          ev.clientY - (noBtn.getBoundingClientRect().top + noBtn.offsetHeight/2)
+        );
+        // se o cursor estiver perto (<=80px), foge
+        if (d < 90) moveNoButton();
+      });
+
+      // touch devices: quando tocarem no botão, ele foge (touchstart)
+      noBtn.addEventListener('touchstart', ev => {
+        ev.preventDefault(); // evita foco/click imediato
+        moveNoButton();
+      }, {passive:false});
+
+      // se, por algum motivo, alguém conseguir clicar "Não", mostra uma mensagem divertida
+      noBtn.addEventListener('click', ev => {
+        showMessage("Ok... tu ganhaste! 😮");
+      });
+
+      yesBtn.addEventListener('click', ev => {
+        showMessage("Boa escolha — até já para um fino! 🍻");
+      });
+
+      function showMessage(text) {
+        message.textContent = text;
+        message.classList.add('show');
+        // desaparecer depois de 2.4s
+        clearTimeout(message._t);
+        message._t = setTimeout(()=>{
+          message.classList.remove('show');
+        }, 2400);
+      }
+
+      // assegurar que o botão "Não" está confinada ao redimensionar a janela
+      window.addEventListener('resize', () => {
+        // se estiver fora, reposicionar
+        const rect = play.getBoundingClientRect();
+        const btnRect = noBtn.getBoundingClientRect();
+        if (btnRect.right > rect.right || btnRect.bottom > rect.bottom) {
+          placeInitialNo();
+        }
+      });
+
+      // garantir comportamento inicial em load
+      window.addEventListener('load', () => {
+        // forçar pequena espera para medir boxes corretamente
+        setTimeout(placeInitialNo, 80);
+      });
+    })();
+  </script>
+</body>
+</html>
